@@ -8,4 +8,4 @@ xv6 convocatoria junio
     - usys.S -> añadir la llamada SYSCALL(xxx)
     - declarar llamada xxx() en el fichero correspondiente. (con esto se puede realizar la nueva llamada)
     - syscall.c -> definir sys_xxx(): extern int sys_xxx(void); y [SYS_xxx]    sys_xxx,
-    - sysproc.c -> implementacion de la llamada al sistema, implementando sys_xxx()
+    - sysproc.c o equivalente -> implementacion de la llamada al sistema, implementando sys_xxx()
