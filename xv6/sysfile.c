@@ -67,6 +67,34 @@ sys_dup(void)
 }
 
 int
+sys_dup2(void)
+{
+  struct file *newf, *oldf;
+  int newfd, oldfd;
+
+  if(argfd(0, &oldfd, &oldf) < 0)
+    return -1;
+  
+  if(argint(1, &newfd) < 0)
+    return -1;
+
+  if (oldfd == newfd)
+    return newfd;
+
+  if(newfd < 0 || newfd >= NOFILE)
+    return -1;
+
+  newf = myproc()->ofile[newfd];
+  if (newf)
+    fileclose(newf);
+
+  myproc()->ofile[newfd] = oldf;
+  
+  filedup(oldf);
+  return newfd;
+}
+
+int
 sys_read(void)
 {
   struct file *f;
