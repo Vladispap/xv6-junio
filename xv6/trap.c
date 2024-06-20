@@ -8,6 +8,10 @@
 #include "traps.h"
 #include "spinlock.h"
 
+
+int
+mappages(pde_t *pgdir, void *va, uint size, uint pa, int perm);
+
 // Interrupt descriptor table (shared by all CPUs).
 struct gatedesc idt[256];
 extern uint vectors[];  // in vectors.S: array of 256 entry pointers
@@ -38,11 +42,11 @@ trap(struct trapframe *tf)
 {
   if(tf->trapno == T_SYSCALL){
     if(myproc()->killed)
-      exit(0);
+      exit(tf->trapno);
     myproc()->tf = tf;
     syscall();
     if(myproc()->killed)
-      exit(0);
+      exit(tf->trapno);
     return;
   }
 
@@ -77,6 +81,45 @@ trap(struct trapframe *tf)
             cpuid(), tf->cs, tf->eip);
     lapiceoi();
     break;
+  case T_PGFLT:
+    if(myproc() == 0){
+      // ^-- Comprobamos si estamos en arranque
+      cprintf("unexpected trap %d from cpu %d eip %x (cr2=0x%x)\n", 
+              tf->trapno, cpuid(), tf->eip, rcr2());
+      panic("trap");
+    }
+
+    // FP debajo de la pila
+    if (rcr2() > myproc()->sz) {
+      cprintf("T_PGFLT fuera de pila\n");
+      myproc()->killed = 1;
+      break;
+    }
+
+    // error toca la guarda
+    if ((tf->err & PTE_P) == 1){
+      cprintf("T_PGFLT acceso a guarda\n");
+      myproc()->killed = 1;
+      break;
+    } 
+
+    char *mem;
+    mem = kalloc();
+    if(mem == 0) {
+      cprintf("T_PGFLT out of memory\n");
+      myproc()->killed = 1;
+    }
+    else {
+      memset(mem, 0, PGSIZE);
+      if(mappages(myproc()->pgdir, (char*)PGROUNDDOWN(rcr2()), PGSIZE, V2P(mem), PTE_W|PTE_U) < 0){
+        cprintf("T_PGFLT mapping failed\n");
+        kfree(mem);
+        myproc()->killed = 1;
+      }
+    }
+    break;
+
+
 
   //PAGEBREAK: 13
   default:
@@ -98,7 +141,7 @@ trap(struct trapframe *tf)
   // (If it is still executing in the kernel, let it keep running
   // until it gets to the regular system call return.)
   if(myproc() && myproc()->killed && (tf->cs&3) == DPL_USER)
-    exit(0);
+    exit(tf->trapno);
 
   // Force process to give up CPU on clock tick.
   // If interrupts were on while locks held, would need to check nlock.
@@ -108,5 +151,5 @@ trap(struct trapframe *tf)
 
   // Check if the process has been killed since we yielded
   if(myproc() && myproc()->killed && (tf->cs&3) == DPL_USER)
-    exit(0);
+    exit(tf->trapno);
 }
