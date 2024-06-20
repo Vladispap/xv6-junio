@@ -546,3 +546,36 @@ procdump(void)
     cprintf("\n");
   }
 }
+
+
+pte_t *
+walkpgdir(pde_t *pgdir, const void *va, int alloc);
+
+int
+phmem(int pid)
+{
+  struct proc *p;
+  pte_t *pte;
+  uint i, pa;
+  int mem_ph = 0;
+
+  acquire(&ptable.lock);
+  for(p = ptable.proc; p < &ptable.proc[NPROC]; p++){
+    if (p->pid == pid){
+      
+      for(i = 0; i < p->sz; i += PGSIZE){
+        pte = walkpgdir(p->pgdir, (void *)i, 0);
+        if (pte && (*pte & PTE_P)){
+          pa = PTE_ADDR(*pte);
+          if(pa != 0)
+            mem_ph += PGSIZE / 1024;
+        }
+      }
+      
+      release(&ptable.lock);
+      return mem_ph;
+    }
+  }
+  release(&ptable.lock);
+  return -1;
+}

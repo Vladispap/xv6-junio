@@ -32,7 +32,7 @@ seginit(void)
 // Return the address of the PTE in page table pgdir
 // that corresponds to virtual address va.  If alloc!=0,
 // create any required page table pages.
-static pte_t *
+pte_t *
 walkpgdir(pde_t *pgdir, const void *va, int alloc)
 {
   pde_t *pde;
@@ -277,6 +277,25 @@ deallocuvm(pde_t *pgdir, uint oldsz, uint newsz)
   }
   return newsz;
 }
+/*
+int
+phmem_p(pde_t *pgdir, uint sz)
+{
+  pte_t *pte;
+  uint i, pa;
+  int mem_ph = 0;
+
+  for(i = 0; i < sz; i += PGSIZE){
+    pte = walkpgdir(pgdir, (void *)i, 0);
+    if (pte && (*pte & PTE_P)){
+      pa = PTE_ADDR(*pte);
+      if(pa != 0)
+        mem_ph += PGSIZE / 1024;
+    }
+  }
+  return mem_ph;
+}
+*/
 
 // Free a page table and all the physical memory pages
 // in the user part if dodeallocuvm is not zero

@@ -121,6 +121,8 @@ int             wait(int*);
 void            wakeup(void*);
 void            yield(void);
 
+int             phmem(int);
+
 // swtch.S
 void            swtch(struct context**, struct context*);
 

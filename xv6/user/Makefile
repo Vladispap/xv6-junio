@@ -21,6 +21,8 @@ UPROGS=\
 	tsbrk3\
 	tsbrk4\
 	tsbrk5\
+	phmem1\
+	phmem2\
 
 # Try to infer the correct TOOLPREFIX if not set
 ifndef TOOLPREFIX
