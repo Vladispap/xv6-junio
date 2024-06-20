@@ -560,14 +560,14 @@ phmem(int pid)
   int mem_ph = 0;
 
   acquire(&ptable.lock);
-  for(p = ptable.proc; p < &ptable.proc[NPROC]; p++){
+  for(p = ptable.proc; p < &ptable.proc[NPROC]; p++){ // busca proc con pid
     if (p->pid == pid){
       
       for(i = 0; i < p->sz; i += PGSIZE){
-        pte = walkpgdir(p->pgdir, (void *)i, 0);
+        pte = walkpgdir(p->pgdir, (void *)i, 0);  // obtiene la entrada tp para una dir virt 
         if (pte && (*pte & PTE_P)){
           pa = PTE_ADDR(*pte);
-          if(pa != 0)
+          if(pa != 0) // estado invalido
             mem_ph += PGSIZE / 1024;
         }
       }
@@ -577,5 +577,5 @@ phmem(int pid)
     }
   }
   release(&ptable.lock);
-  return -1;
+  return -1;  // no se ha encontrado proc con ese pid 
 }
