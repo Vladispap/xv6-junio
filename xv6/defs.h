@@ -120,7 +120,8 @@ void            userinit(void);
 int             wait(int*);
 void            wakeup(void*);
 void            yield(void);
-
+int             getprio(int);
+int             setprio(int, uint);
 int             phmem(int);
 
 // swtch.S

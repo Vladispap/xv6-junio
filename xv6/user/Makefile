@@ -15,12 +15,14 @@ UPROGS=\
 	usertests\
 	wc\
 	zombie\
+	dup2test\
 	exitwait\
 	tsbrk1\
 	tsbrk2\
 	tsbrk3\
 	tsbrk4\
 	tsbrk5\
+	tprio\
 	phmem1\
 	phmem2\
 

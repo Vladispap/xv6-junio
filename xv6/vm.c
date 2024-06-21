@@ -277,25 +277,6 @@ deallocuvm(pde_t *pgdir, uint oldsz, uint newsz)
   }
   return newsz;
 }
-/*
-int
-phmem_p(pde_t *pgdir, uint sz)
-{
-  pte_t *pte;
-  uint i, pa;
-  int mem_ph = 0;
-
-  for(i = 0; i < sz; i += PGSIZE){
-    pte = walkpgdir(pgdir, (void *)i, 0);
-    if (pte && (*pte & PTE_P)){
-      pa = PTE_ADDR(*pte);
-      if(pa != 0)
-        mem_ph += PGSIZE / 1024;
-    }
-  }
-  return mem_ph;
-}
-*/
 
 // Free a page table and all the physical memory pages
 // in the user part if dodeallocuvm is not zero

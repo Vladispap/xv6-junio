@@ -114,6 +114,31 @@ sys_date(void)
 }
 
 int
+sys_getprio(void)
+{
+
+  int pid;
+
+  if(argint(0,&pid) < 0)
+    return -1;
+  return getprio(pid);
+}
+
+int
+sys_setprio(void)
+{
+  int pid;
+  uint proc_prio;
+  if(argint(0,&pid) < 0)
+    return -1;
+
+  if(argint(1, (int*)&proc_prio) < 0)
+    return -1;
+
+  return setprio(pid,proc_prio); 
+}
+
+int
 sys_phmem(void)
 {
   int pid;

@@ -10,7 +10,35 @@
 struct {
   struct spinlock lock;
   struct proc proc[NPROC];
+  struct prio prio[NPRIO];
 } ptable;
+
+void
+insertaproc(struct proc *p)
+{
+  if(ptable.prio[p->prioridad].primero==NULL){
+    ptable.prio[p->prioridad].primero=p;
+    ptable.prio[p->prioridad].ultimo=p;
+    p->siguiente=NULL;
+    }
+  else{
+    ptable.prio[p->prioridad].ultimo->siguiente=p;
+    ptable.prio[p->prioridad].ultimo=p;
+    p->siguiente=NULL;
+  }
+}
+
+void
+retiraproc(uint cola)
+{
+  if(ptable.prio[cola].primero==ptable.prio[cola].ultimo){
+    ptable.prio[cola].primero=NULL;
+    ptable.prio[cola].ultimo=NULL;
+  }else{
+    struct proc *s=ptable.prio[cola].primero->siguiente;
+    ptable.prio[cola].primero=s;
+  }
+}
 
 static struct proc *initproc;
 
@@ -148,7 +176,9 @@ userinit(void)
   // because the assignment might not be atomic.
   acquire(&ptable.lock);
 
+  p->prioridad = NORM_PRIO;
   p->state = RUNNABLE;
+  insertaproc(p);
 
   release(&ptable.lock);
 }
@@ -215,6 +245,8 @@ fork(void)
   acquire(&ptable.lock);
 
   np->state = RUNNABLE;
+  np->prioridad = np->parent->prioridad; // hijo hereda la prio del padre
+  insertaproc(np);
 
   release(&ptable.lock);
 
@@ -336,6 +368,7 @@ wait(int *status)
 void
 scheduler(void)
 {
+  struct prio *pr;
   struct proc *p;
   struct cpu *c = mycpu();
   c->proc = 0;
@@ -346,16 +379,21 @@ scheduler(void)
 
     // Loop over process table looking for process to run.
     acquire(&ptable.lock);
-    for(p = ptable.proc; p < &ptable.proc[NPROC]; p++){
-      if(p->state != RUNNABLE)
+    pr=ptable.prio;
+    while(pr< &ptable.prio[NPRIO])
+    {
+      if(pr->primero==NULL){
+      	pr++;
         continue;
-
+      }
       // Switch to chosen process.  It is the process's job
       // to release ptable.lock and then reacquire it
       // before jumping back to us.
+      p=pr->primero;
       c->proc = p;
       switchuvm(p);
       p->state = RUNNING;
+      retiraproc(p->prioridad);
 
       swtch(&(c->scheduler), p->context);
       switchkvm();
@@ -363,6 +401,7 @@ scheduler(void)
       // Process is done running for now.
       // It should have changed its p->state before coming back.
       c->proc = 0;
+      pr=ptable.prio;
     }
     release(&ptable.lock);
 
@@ -401,6 +440,7 @@ yield(void)
 {
   acquire(&ptable.lock);  //DOC: yieldlock
   myproc()->state = RUNNABLE;
+  insertaproc(myproc());
   sched();
   release(&ptable.lock);
 }
@@ -474,8 +514,10 @@ wakeup1(void *chan)
   struct proc *p;
 
   for(p = ptable.proc; p < &ptable.proc[NPROC]; p++)
-    if(p->state == SLEEPING && p->chan == chan)
+    if(p->state == SLEEPING && p->chan == chan) {
       p->state = RUNNABLE;
+      insertaproc(p);
+    }
 }
 
 // Wake up all processes sleeping on chan.
@@ -500,8 +542,10 @@ kill(int pid)
     if(p->pid == pid){
       p->killed = 1;
       // Wake process from sleep if necessary.
-      if(p->state == SLEEPING)
+      if(p->state == SLEEPING) {
         p->state = RUNNABLE;
+        insertaproc(p);
+      }
       release(&ptable.lock);
       return 0;
     }
@@ -548,6 +592,67 @@ procdump(void)
 }
 
 
+struct proc *
+getproc(int pid){
+  struct proc *p;
+  for(p = ptable.proc; p < &ptable.proc[NPROC]; p++){ 
+      if(p->pid == pid)
+        return p;
+  }
+  cprintf("error pid not exist");
+  return NULL;
+}
+
+int
+getprio(int pid){
+  struct proc *p=getproc(pid);
+  if(p==NULL)
+    return -1;
+  return p->prioridad;
+}
+
+int 
+setprio(int pid, uint proc_prio){
+  struct proc *p=getproc(pid);
+  if (p==NULL)
+    return -1;
+  if(proc_prio > LOWEST_PRIO || proc_prio < HIGHEST_PRIO){
+    cprintf("error invalid prio");
+    return -1;
+  }
+
+  if(p->state!=RUNNABLE)
+    p->prioridad=proc_prio;
+  else if(p->prioridad!=proc_prio){
+
+    if(ptable.prio[p->prioridad].primero==p){ // es el primer elemento de la cola
+      retiraproc(p->prioridad);
+      p->prioridad=proc_prio;
+      insertaproc(p);
+    }else if(ptable.prio[p->prioridad].ultimo==p){ //es el último elemento de la cola
+      struct proc *penultimo=ptable.prio[p->prioridad].primero;
+      while(penultimo->siguiente!=p){
+        penultimo=penultimo->siguiente;
+      }
+      ptable.prio[p->prioridad].ultimo = penultimo;
+      penultimo->siguiente=NULL;
+      p->prioridad=proc_prio;
+      insertaproc(p);
+    }else{  //es un elemento intermedio de la cola
+      struct proc *intermedio=ptable.prio[p->prioridad].primero;
+      while(intermedio->siguiente!=p){
+        intermedio=intermedio->siguiente;
+      }
+      intermedio->siguiente=p->siguiente;
+      p->prioridad=proc_prio;
+      insertaproc(p);
+    } 
+
+  }
+  return p->prioridad;
+}
+
+
 pte_t *
 walkpgdir(pde_t *pgdir, const void *va, int alloc);
 
@@ -564,7 +669,7 @@ phmem(int pid)
     if (p->pid == pid){
       
       for(i = 0; i < p->sz; i += PGSIZE){
-        pte = walkpgdir(p->pgdir, (void *)i, 0);  // obtiene la entrada tp para una dir virt 
+        pte = walkpgdir(p->pgdir, (void *)i, 0);  // obtiene la entrada de tp para una dir virt 
         if (pte && (*pte & PTE_P)){
           pa = PTE_ADDR(*pte);
           if(pa != 0) // estado invalido

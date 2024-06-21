@@ -50,6 +50,8 @@ struct proc {
   struct inode *cwd;           // Current directory
   char name[16];               // Process name (debugging)
   int exstatus;                // estado de salida para wait
+  uint prioridad;
+  struct proc * siguiente;
 };
 
 // Process memory is laid out contiguously, low addresses first:
@@ -57,3 +59,8 @@ struct proc {
 //   original data and bss
 //   fixed-size stack
 //   expandable heap
+
+struct prio {
+  struct proc *primero;
+  struct proc *ultimo;
+};
