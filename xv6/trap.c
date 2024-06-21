@@ -89,14 +89,21 @@ trap(struct trapframe *tf)
       panic("trap");
     }
 
-    // FP debajo de la pila
-    if (rcr2() > myproc()->sz) {
-      cprintf("T_PGFLT fuera de pila\n");
+    // FP en zona del kernel
+    if (PGROUNDDOWN(rcr2()) >= KERNBASE) {
+      cprintf("T_PGFLT fuera de zona de usuario\n");
       myproc()->killed = 1;
       break;
     }
 
-    // error toca la guarda
+    // FP supera su sz
+    if (PGROUNDDOWN(rcr2()) >= myproc()->sz) {
+      cprintf("T_PGFLT Error en heap\n");
+      myproc()->killed = 1;
+      break;
+    }
+
+    // error toca la guardaS
     if ((tf->err & PTE_P) == 1){
       cprintf("T_PGFLT acceso a guarda\n");
       myproc()->killed = 1;
